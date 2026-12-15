@@ -49,6 +49,8 @@ class PlayInfo:
     true_coverage: str
     los_x: float
     first_down_x: float
+    offense: str = ""
+    defense: str = ""
 
 
 class Scene:
@@ -301,6 +303,9 @@ def load_scene(cfg, game_id, play_id):
             k = kd.iloc[0]
             key = {"nfl_id": int(k["key_defender_nfl_id"]), "t": int(k["t_explain"]),
                    "position": k["key_position"], "name": k["key_name"], "tell": k["tell"]}
+            for col in ("p_real", "p_frozen", "explained_coverage"):
+                if col in k:
+                    key[col] = k[col]
 
     down = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th"}.get(int(p["down"]), str(p["down"]))
     los_x = float(track["los_x"].iloc[0])
@@ -308,5 +313,6 @@ def load_scene(cfg, game_id, play_id):
         matchup=f"{p['defensive_team']} defense vs {p['possession_team']}",
         situation=f"Q{p['quarter']} {p['game_clock']}  ·  {down} & {int(p['yards_to_go'])}  ·  Wk {p['week']}",
         true_coverage=p["team_coverage_type"], los_x=los_x, first_down_x=los_x + float(p["yards_to_go"]),
+        offense=p["possession_team"], defense=p["defensive_team"],
     )
     return Scene(track, preds, info, key)

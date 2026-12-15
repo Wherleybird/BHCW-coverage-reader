@@ -151,6 +151,47 @@ def render_video_overlay(scene, calib, frames, Hs, path, speed=0.5):
     return len(plan)
 
 
+def hd_geometry(frame_shape, size=(1920, 1080)):
+    """Scale + crop that fills `size` with the clip (cover-fit). Returns (upscaled_size, matrix original->HD px)."""
+    h0, w0 = frame_shape[:2]
+    s = max(size[0] / w0, size[1] / h0)
+    uw, uh = int(round(w0 * s)), int(round(h0 * s))
+    ox, oy = (uw - size[0]) / 2, (uh - size[1]) / 2
+    return (uw, uh), np.array([[s, 0, -ox], [0, s, -oy], [0, 0, 1.0]]), (int(ox), int(oy))
+
+
+def render_broadcast(scene, calib, frames, Hs, path, speed=0.5, cache_dir=None, superres=True, plan=None,
+                     only=None):
+    """Full-screen broadcast-style render (src/video/broadcast.py). `only`: list of output-frame indices
+    to return as images instead of writing a video (for previews)."""
+    from src.video.broadcast import W as BW, H as BH, animation_counters, compose_broadcast
+    from src.video.enhance import upscale_frames
+
+    plan = plan or video_timeline(calib, scene, Hs, speed)
+    anims = animation_counters(plan, scene)
+    (uw, uh), M, (ox, oy) = hd_geometry(frames[0].shape, (BW, BH))
+    need = sorted({plan[i][0] for i in (only if only is not None else range(len(plan)))})
+    cache = None
+    if cache_dir and superres:
+        cache = Path(cache_dir) / f"{Path(calib['clip']).stem}_sr_{uw}x{uh}.npz"
+    hd = upscale_frames(frames, need, (uw, uh), cache, use_model=superres)
+
+    def frame_at(i):
+        f, t, ended = plan[i]
+        img = hd[f][oy:oy + BH, ox:ox + BW]
+        Hf = Hs.get(f)
+        return compose_broadcast(img, None if Hf is None else M @ Hf, scene, t, i, ended, anims[i])
+
+    if only is not None:
+        return [frame_at(i) for i in only]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with imageio.get_writer(path, fps=calib["fps"], codec="libx264", quality=9, macro_block_size=8,
+                            ffmpeg_params=["-preset", "slow", "-pix_fmt", "yuv420p"]) as w:
+        for i in range(len(plan)):
+            w.append_data(np.asarray(frame_at(i)))
+    return len(plan)
+
+
 def check_image(scene, calib, frames, Hs, frame_idx=None):
     """Snap frame with every projected player labeled, plus the projected field lines, to verify alignment."""
     f = calib["snap_frame"] if frame_idx is None else frame_idx

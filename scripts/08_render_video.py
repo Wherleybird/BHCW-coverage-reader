@@ -21,8 +21,19 @@ import numpy as np  # noqa: E402
 
 from src.config import load_config  # noqa: E402
 from src.render import load_scene  # noqa: E402
-from src.video.overlay import (check_image, load_calibration, read_frames, render_video_overlay,  # noqa: E402
-                               solve_camera)
+from src.video.overlay import (check_image, load_calibration, read_frames, render_broadcast,  # noqa: E402
+                               render_video_overlay, solve_camera)
+
+
+def preview_frames(plan, scene):
+    """Output-frame indices for a few key moments: snap, lock-in, mid-freeze, after the throw, the end."""
+    ts = [t for _, t, _ in plan]
+    first = lambda cond: next((i for i, t in enumerate(ts) if cond(t)), len(ts) - 1)  # noqa: E731
+    lock = scene.lock_t if scene.lock_t is not None else scene.t_end / 2
+    key_t = scene.key["t"] if scene.key else lock
+    return {"1_snap": first(lambda t: t >= 0.3), "2_lock": first(lambda t: t >= lock) + 6,
+            "3_key": first(lambda t: t >= key_t) + 30, "4_play": first(lambda t: t >= scene.t_end - 2),
+            "5_end": len(plan) - 1}
 
 
 def main():
@@ -30,6 +41,12 @@ def main():
     ap.add_argument("calib", help="calibration file from 07_calibrate_clip.py")
     ap.add_argument("--check", action="store_true", help="only write the alignment check image")
     ap.add_argument("--speed", type=float, default=0.5, help="0.5 = half-speed slow motion")
+    ap.add_argument("--style", choices=["broadcast", "classic"], default="broadcast",
+                    help="broadcast: full-screen HD with headshots (default); classic: boxed video + side panel")
+    ap.add_argument("--no-superres", action="store_true",
+                    help="skip the AI upscale (much faster, softer picture)")
+    ap.add_argument("--preview", action="store_true",
+                    help="write a few still frames to outputs/clips/<id>_preview_*.png instead of the video")
     args = ap.parse_args()
 
     cfg = load_config()
@@ -53,7 +70,22 @@ def main():
         return
 
     path = out / f"{stem}_video.mp4"
-    n = render_video_overlay(scene, calib, frames, Hs, path, speed=args.speed)
+    if args.style == "classic":
+        n = render_video_overlay(scene, calib, frames, Hs, path, speed=args.speed)
+    else:
+        cache = cfg["paths"]["outputs"] / "video_cache"
+        if args.preview:
+            from src.video.overlay import video_timeline
+            plan = video_timeline(calib, scene, Hs, args.speed)
+            picks = preview_frames(plan, scene)
+            imgs = render_broadcast(scene, calib, frames, Hs, path, args.speed, cache, not args.no_superres,
+                                    plan=plan, only=list(picks.values()))
+            for name, img in zip(picks, imgs):
+                img.save(out / f"{stem}_preview_{name}.png")
+                print(out / f"{stem}_preview_{name}.png")
+            return
+        print("Upscaling frames (first run only; cached after)..." if not args.no_superres else "")
+        n = render_broadcast(scene, calib, frames, Hs, path, args.speed, cache, not args.no_superres)
     print(f"{path}  ({n} frames, {n / calib['fps']:.1f}s, rendered in {time.time() - start:.0f}s)")
 
 
