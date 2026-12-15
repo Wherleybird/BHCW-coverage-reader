@@ -6,6 +6,7 @@ lightgbm
 torch
 shap
 plotly
+matplotlib
 streamlit
 pyyaml
 pytest
