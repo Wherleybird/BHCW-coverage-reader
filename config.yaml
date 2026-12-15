@@ -1,0 +1,23 @@
+paths:
+  raw: data/raw
+  processed: data/processed
+  outputs: outputs
+
+# Frames relative to the snap (tracking is 10 frames per second, so 5 = 0.5 s after the snap)
+time_slices: [-10, -5, 0, 1, 2, 3, 4, 5, 7, 10, 15]
+
+# How many frames to keep around the snap when cleaning tracking data
+frames_before_snap: 20
+frames_after_snap: 20
+
+# Split by week so no game ever appears in two splits
+train_weeks: [1, 2, 3, 4, 5, 6]
+val_weeks: [7]
+test_weeks: [8, 9]
+
+# Coverage labels kept for the 8-way model.
+# Fill this in after Brendan's label-merge decision: raw pff_passCoverage value -> label used for training.
+# Any raw value not listed here is dropped from the 8-way task (it still counts for man/zone).
+coverage_map: {}
+
+seed: 42
