@@ -8,5 +8,9 @@ shap
 plotly
 matplotlib
 streamlit
+opencv-python
+imageio
+imageio-ffmpeg
+pillow
 pyyaml
 pytest
