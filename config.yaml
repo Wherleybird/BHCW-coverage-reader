@@ -1,23 +1,26 @@
 paths:
-  raw: data/raw
+  # Big Data Bowl 2026 Analytics files (supplementary_data.csv + train/input_2023_wNN.csv)
+  raw: data/raw/bdb2026/114239_nfl_competition_files_published_analytics_final
   processed: data/processed
   outputs: outputs
 
-# Frames relative to the snap (tracking is 10 frames per second, so 5 = 0.5 s after the snap)
-time_slices: [-10, -5, 0, 1, 2, 3, 4, 5, 7, 10, 15]
+# Frames since the snap (10 frames per second, so 5 = 0.5 s after the snap).
+# In the 2026 data frame 1 is the snap and plays end around the throw, so there are no pre-snap frames.
+time_slices: [0, 1, 2, 3, 4, 5, 7, 10, 15]
 
-# How many frames to keep around the snap when cleaning tracking data
-frames_before_snap: 20
-frames_after_snap: 20
+# Keep tracking up to this many frames after the snap when cleaning.
+max_t: 30
 
-# Split by week so no game ever appears in two splits
-train_weeks: [1, 2, 3, 4, 5, 6]
-val_weeks: [7]
-test_weeks: [8, 9]
+# Split by week so no game ever appears in two splits (2023 season, weeks 1-18).
+train_weeks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+val_weeks: [13, 14]
+test_weeks: [15, 16, 17, 18]
 
-# Coverage labels kept for the 8-way model.
-# Fill this in after Brendan's label-merge decision: raw pff_passCoverage value -> label used for training.
-# Any raw value not listed here is dropped from the 8-way task (it still counts for man/zone).
+# Labels for the 8-way model: raw team_coverage_type -> label used for training.
+# Raw values: COVER_3_ZONE, COVER_1_MAN, COVER_4_ZONE, COVER_2_ZONE, COVER_6_ZONE,
+#             COVER_0_MAN, COVER_2_MAN, PREVENT
+# Empty = keep every raw label as is. Fill in after Brendan's label-merge decision.
+# A raw value mapped to null is dropped from the 8-way task (it still counts for man/zone).
 coverage_map: {}
 
 seed: 42

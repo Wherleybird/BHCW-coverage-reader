@@ -5,16 +5,12 @@ same game in both train and test, and the accuracy would look better than it is.
 """
 
 
-def add_week(df, games):
-    return df.merge(games[["gameId", "week"]], on="gameId", how="left")
-
-
-def split_by_week(df, games, cfg):
-    """Return {'train': df, 'val': df, 'test': df}. `df` needs a gameId column."""
+def split_by_week(df, cfg):
+    """Return {'train': df, 'val': df, 'test': df}. `df` needs a `week` column."""
     if "week" not in df:
-        df = add_week(df, games)
+        raise ValueError("df needs a `week` column (plays and cleaned tracking both have one).")
     if df["week"].isna().any():
-        raise ValueError("Some rows have no week. Check that games.csv covers every gameId.")
+        raise ValueError("Some rows have no week.")
     return {
         name: df[df["week"].isin(cfg[f"{name}_weeks"])].reset_index(drop=True)
         for name in ("train", "val", "test")
