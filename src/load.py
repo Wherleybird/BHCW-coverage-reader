@@ -18,7 +18,8 @@ import pandas as pd
 TRACKING_DTYPES = {
     "game_id": "int64", "play_id": "int32", "nfl_id": "int32", "frame_id": "int16",
     "play_direction": "category", "absolute_yardline_number": "float32",
-    "player_position": "category", "player_side": "category", "player_role": "category",
+    "player_name": "category", "player_position": "category",
+    "player_side": "category", "player_role": "category",
     "x": "float32", "y": "float32", "s": "float32", "a": "float32",
     "dir": "float32", "o": "float32",
 }

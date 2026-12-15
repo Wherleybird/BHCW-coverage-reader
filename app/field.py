@@ -106,6 +106,17 @@ def _player_traces(frame):
     return traces
 
 
+def _key_ring(frame, key, t):
+    """Pulsing ring on the defender who gave it away, from the moment he's identified."""
+    f = frame[frame["nfl_id"] == key["nfl_id"]] if key and t >= key["t"] else frame.iloc[0:0]
+    sx, sy = _screen(f)
+    return go.Scatter(
+        x=sx, y=sy, mode="markers", hoverinfo="skip", showlegend=False, xaxis="x", yaxis="y",
+        marker=dict(size=36 if t % 4 < 2 else 44, symbol="circle-open", color=COLORS["accent"],
+                    line=dict(width=3, color=COLORS["accent"])),
+    )
+
+
 def _bar_trace(row, prob_cols, locked):
     probs = np.array([row[c] for c in prob_cols], dtype=float)
     labels = [coverage_label(c) for c in prob_cols]
@@ -120,12 +131,13 @@ def _bar_trace(row, prob_cols, locked):
     )
 
 
-def animate_play(track, preds, los_x, first_down_x=None, lock_t=None, title=""):
+def animate_play(track, preds, los_x, first_down_x=None, lock_t=None, key=None, title=""):
     """Animated field (left) + live coverage probability bars (right).
 
-    track: cleaned tracking rows for one play (t, side, player_role, player_position, x, y)
+    track: cleaned tracking rows for one play (t, nfl_id, side, player_role, player_position, x, y)
     preds: prediction rows for the same play (t, p_* columns)
     lock_t: frame at which the model locks in its call (highlighted from then on)
+    key: optional dict(nfl_id, t, label) for the defender who gave it away; ringed from frame t
     """
     prob_cols = ordered_prob_columns([c for c in preds.columns if c.startswith("p_")
                                       and c not in ("p_man", "p_zone")])
@@ -143,16 +155,20 @@ def animate_play(track, preds, los_x, first_down_x=None, lock_t=None, title=""):
         heading = (f"<b>{t / 10:.1f}s after snap</b>   ·   {coverage_label(top)} {row[top]:.0%}"
                    f"   ·   man {row['p_man']:.0%}   ·   <span style='color:"
                    f"{COLORS['accent'] if locked else COLORS['muted']}'>{status}</span>")
-        return _player_traces(track[track["t"] == t]) + [_bar_trace(row, prob_cols, locked)], heading
+        if key and t >= key["t"]:
+            heading += f"<br><span style='color:{COLORS['accent']};font-size:13px'>◎ {key['label']}</span>"
+        frame = track[track["t"] == t]
+        traces = _player_traces(frame) + [_bar_trace(row, prob_cols, locked), _key_ring(frame, key, t)]
+        return traces, heading
 
     data, heading0 = frame_content(ts[0])
     for i, tr in enumerate(data):
-        fig.add_trace(tr, row=1, col=1 if i < 2 else 2)
+        fig.add_trace(tr, row=1, col=2 if i == 2 else 1)
 
     frames = []
     for t in ts:
         d, heading = frame_content(t)
-        frames.append(go.Frame(data=d, traces=[0, 1, 2], name=str(t),
+        frames.append(go.Frame(data=d, traces=[0, 1, 2, 3], name=str(t),
                                layout=dict(title=dict(text=heading))))
     fig.frames = frames
 
@@ -178,7 +194,7 @@ def animate_play(track, preds, los_x, first_down_x=None, lock_t=None, title=""):
         shapes=_field_shapes(x0, x1, los_x, first_down_x),
         annotations=_yard_numbers(x0, x1),
         updatemenus=[play_btn], sliders=[slider],
-        height=560, margin=dict(l=10, r=40, t=60, b=80),
+        height=600, margin=dict(l=10, r=40, t=80, b=80),
         font=dict(color=COLORS["text"]),
     )
     fig.update_xaxes(range=[0, FIELD_WIDTH], visible=False, row=1, col=1)

@@ -31,6 +31,12 @@ def load_predictions():
 
 
 @st.cache_data
+def load_key_defenders():
+    path = cfg["paths"]["outputs"] / "predictions" / "key_defenders.parquet"
+    return pd.read_parquet(path).set_index(["game_id", "play_id"]) if path.exists() else None
+
+
+@st.cache_data
 def load_plays():
     return pd.read_parquet(cfg["paths"]["processed"] / "plays_clean.parquet", columns=PLAY_COLS)
 
@@ -38,7 +44,7 @@ def load_plays():
 @st.cache_data
 def load_week(week):
     cols = ["game_id", "play_id", "t", "nfl_id", "side", "player_role", "player_position",
-            "x", "y", "los_x"]
+            "player_name", "x", "y", "los_x"]
     return pd.read_parquet(cfg["paths"]["processed"] / f"tracking_clean_week_{week}.parquet", columns=cols)
 
 
@@ -118,8 +124,20 @@ with c4:
         st.metric("True coverage", coverage_label(info["true_coverage"].lower()),
                   "model correct" if right else "model wrong", delta_color="normal" if right else "inverse")
 
+key = None
+kd_all = load_key_defenders()
+if kd_all is not None and (game_id, play_id) in kd_all.index:
+    kd = kd_all.loc[(game_id, play_id)]
+    who = f"{kd['key_position']} {kd['key_name']}"
+    key = {"nfl_id": int(kd["key_defender_nfl_id"]), "t": int(kd["t_explain"]),
+           "label": f"Gave it away: {who} {kd['tell']}"}
+    cov_name = coverage_label(str(kd["explained_coverage"]).lower())
+    st.info(f"**Gave it away: {who}** {kd['tell']} by {kd['t_explain'] / 10:.1f}s. "
+            f"Freeze him at his snap spot and the model's {cov_name} confidence drops from "
+            f"{kd['p_real']:.0%} to {kd['p_frozen']:.0%}.")
+
 los_x = float(track["los_x"].iloc[0])
-st.plotly_chart(animate_play(track, play_preds, los_x, los_x + float(info["yards_to_go"]), lock_t),
+st.plotly_chart(animate_play(track, play_preds, los_x, los_x + float(info["yards_to_go"]), lock_t, key),
                 width="stretch")
 st.plotly_chart(probability_timeline(play_preds), width="stretch")
 
